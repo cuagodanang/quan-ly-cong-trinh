@@ -158,7 +158,7 @@ const num=v=>Number(String(v??'').replace(/[^\d]/g,''))||0;
 const money=n=>{n=Number(n)||0;if(n>=1e9)return (n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tỷ';if(n>=1e6)return (n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tr';return n.toLocaleString('vi-VN')+' đ'};
 const vnDate=s=>{if(!s)return '';const [y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const LS='cong-trinh-tam',LS_CFG='cong-trinh-sheet';
-const SHEET_URL=''; // địa chỉ ứng dụng web Apps Script, điền sau khi triển khai
+const SHEET_URL='https://script.google.com/macros/s/AKfycbzF-hG777yXXnlCfz362yp2VdnZse3F-bq3B3VU9Q5ryoE0g11CmRzyH7fRubVBPnuk3A/exec'; // địa chỉ ứng dụng web Apps Script, điền sau khi triển khai
 
 let items=[],db=null,mode='loading',editing=null,draftLogs=[],cfg=null,pending=0;
 const filt={q:'',late:false,debt:false};
