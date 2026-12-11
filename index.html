@@ -95,6 +95,44 @@ input[type=range]{padding:0;accent-color:var(--acc)}
 #cdlg form{padding:0}#cdlg .grid{grid-template-columns:minmax(0,1fr)}
 .hint{font-size:14px;color:var(--mute);margin:0}
 @media(max-width:600px){.board{grid-template-columns:repeat(5,86vw)}form .grid{grid-template-columns:minmax(0,1fr)}.stats{gap:8px 20px}.add{flex:1 1 100%}}
+.list{display:flex;flex-direction:column;gap:10px}
+.tvonly,.tvbar{display:none}
+.tvbtn{height:44px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:22px;font-size:15px}
+/* ---- Chế độ TV: màu viết thẳng (không dùng light-dark) để chạy cả trình duyệt TV cũ ---- */
+html.tv{color-scheme:dark;--bg:#111;--card:#1e1c19;--ink:#f3eee3;--mute:#b5afa5;--line:#3b3732;--acc2:#f07a48;--soft:#3a2418;--ok:#7cc48a;--bad:#ff6b5e}
+html.tv body{height:100vh;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
+.tv header.band{flex:none;flex-wrap:nowrap;align-items:center;padding:1.1vw 2vw .9vw;border-top:.35vw solid var(--acc);gap:2.5vw}
+.tv h1{font-size:2.5vw;white-space:nowrap}
+.tv .sub{font-size:1vw;margin-top:.3vw}
+.tv .tvonly{display:block}.tv .money,.tv .bar,.tv .mv,.tv .col.done{display:none}
+.tv.need .bar{display:flex}
+.tv .stats{flex-wrap:nowrap;gap:2.6vw;margin-left:auto}
+.tv .st b{font-size:3.3vw}.tv .st span{font-size:.95vw;white-space:nowrap}
+.tv .tvbar{display:flex;flex-direction:column;align-items:flex-end;gap:.5vw}
+#clock{font-size:1.9vw;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+#clockd{font-size:.95vw;color:var(--mute);white-space:nowrap}
+.tv .tvbar .btns{display:flex;gap:.5vw}
+.tv .tvbar button{height:auto;padding:.35vw .9vw;font-size:.85vw;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:2vw}
+.tv .tvbar button:focus{outline:.2vw solid var(--acc);color:var(--ink)}
+.tv .board{flex:1;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:1vw;padding:.4vw 2vw 1.2vw;overflow:hidden;scroll-snap-type:none}
+.tv .col{background:#1a1815;border-radius:.8vw;padding:.8vw;min-height:0;gap:.7vw}
+.tv .col h2{font-size:1.45vw;margin:.1vw .3vw .2vw}
+.tv .col h2 i{font-size:1.45vw;color:var(--acc2);font-weight:800}
+.tv .list{flex:1;min-height:0;overflow:hidden;gap:.7vw}
+.tv .card{flex:none;padding:.95vw 1vw;border-radius:.7vw;border-color:var(--line)}
+.tv .card.late{border-left:.5vw solid var(--bad)}
+.tv .card h3{font-size:1.45vw}
+.tv .meta{font-size:1vw;margin:.2vw 0 .6vw}
+.tv .woods{gap:.4vw;margin-bottom:.6vw}
+.tv .wd{font-size:.95vw;padding:.15vw .65vw .15vw .45vw;border-radius:1vw;gap:.4vw}
+.tv .wd::before{width:.7vw;height:.7vw}
+.tv .w-lim{--wc:#d0553c;--wbg:#3a1d17;--wink:#f3bfb1}.tv .w-teak{--wc:#e0a63e;--wbg:#3a2e17;--wink:#f0d08f}.tv .w-kien{--wc:#a8876b;--wbg:#2e2620;--wink:#e0cbb8}
+.tv .due{font-size:1.1vw;padding:.2vw .75vw;border-radius:1vw}
+.tv .prog{height:.65vw;margin:.8vw 0 .5vw;border-radius:.35vw}
+.tv .row{font-size:1vw;gap:.6vw}
+.tv .empty{font-size:1.1vw;padding:1.2vw;border-color:var(--line)}
+.tv .tag{font-size:.8vw}
+.tv .card-open{cursor:default}
 @media(prefers-reduced-motion:no-preference){.card{transition:border-color .15s,transform .15s}.card:hover{transform:translateY(-1px)}}
 </style>
 </head>
@@ -105,6 +143,7 @@ input[type=range]{padding:0;accent-color:var(--acc)}
     <p class="sub">Cửa gỗ Sunflower · bảng tiến độ chung cho xưởng và đội lắp đặt</p>
   </div>
   <div class="stats" id="stats"></div>
+  <div class="tvbar"><div id="clock"></div><div id="clockd"></div><div class="btns"><button type="button" id="fsBtn">Toàn màn hình</button><button type="button" id="tvOff">Thoát chế độ TV</button></div></div>
 </header>
 <div class="bar">
   <input type="search" id="q" placeholder="Tìm tên công trình, khách, địa chỉ, người phụ trách…" aria-label="Tìm công trình">
@@ -112,6 +151,7 @@ input[type=range]{padding:0;accent-color:var(--acc)}
   <button class="chip" id="fLate" aria-pressed="false">Chỉ trễ hạn</button>
   <button class="chip" id="fDebt" aria-pressed="false">Còn nợ tiền</button>
   <button class="chip sheet" id="sheetBtn">Kết nối Google Sheets</button>
+  <button class="tvbtn" id="tvOn">Chế độ TV</button>
   <button class="add" id="addBtn">+ Thêm công trình</button>
   <div class="sync" id="sync">Đang tải dữ liệu…</div>
 </div>
@@ -188,12 +228,13 @@ function render(){
   const late=act.filter(isLate).length;
   const soon=act.filter(p=>{const d=daysLeft(p.due);return d!==null&&d>=0&&d<=7}).length;
   const debt=items.reduce((a,p)=>a+Math.max(0,(p.value||0)-(p.paid||0)),0);
-  $('#stats').innerHTML=`<div class="st"><b>${act.length}</b><span>đang thi công</span></div><div class="st ${late?'warn':''}"><b>${late}</b><span>trễ hạn</span></div><div class="st ${soon?'hot':''}"><b>${soon}</b><span>bàn giao trong 7 ngày</span></div><div class="st"><b>${money(debt)}</b><span>còn phải thu</span></div>`;
+  $('#stats').innerHTML=`<div class="st"><b>${act.length}</b><span>đang thi công</span></div><div class="st ${late?'warn':''}"><b>${late}</b><span>trễ hạn</span></div><div class="st ${soon?'hot':''}"><b>${soon}</b><span>bàn giao trong 7 ngày</span></div><div class="st money"><b>${money(debt)}</b><span>còn phải thu</span></div><div class="st tvonly"><b>${items.length-act.length}</b><span>đã bàn giao</span></div>`;
   const q=filt.q.trim().toLowerCase();
   const shown=items.filter(p=>(!q||[p.name,p.customer,p.address,p.manager,p.phone,p.wood].join(' ').toLowerCase().includes(q))&&(!filt.late||isLate(p))&&(!filt.debt||(p.value||0)>(p.paid||0))&&(!filt.wood||woodList(p).includes(filt.wood)));
+  const TV=document.documentElement.classList.contains('tv');
   $('#board').innerHTML=STAGES.map((s,i)=>{
-    const list=shown.filter(p=>p.stage===i).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
-    return `<section class="col ${i===4?'done':''}" aria-label="${s}"><h2>${s}<i>${list.length}</i></h2>${list.length?list.map(card).join(''):`<div class="empty">${i===0&&!items.length?'Chưa có công trình nào. Bấm “+ Thêm công trình”.':'Trống'}</div>`}</section>`}).join('');
+    const list=(TV?items:shown).filter(p=>p.stage===i).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+    return `<section class="col ${i===4?'done':''}" aria-label="${s}"><h2>${s}<i>${list.length}</i></h2><div class="list">${list.length?list.map(card).join(''):`<div class="empty">${i===0&&!items.length?'Chưa có công trình nào. Bấm “+ Thêm công trình”.':'Trống'}</div>`}</div></section>`}).join('');
 }
 function card(p){
   const d=daysLeft(p.due);let due='';
@@ -212,7 +253,7 @@ function card(p){
     ${due}
     <div class="prog" title="Tiến độ ${pr}%"><i style="width:${pr}%"></i></div>
     <div class="row"><span>Tiến độ <b>${pr}%</b></span><span>${p.manager?'Phụ trách <b>'+esc(p.manager)+'</b>':''}</span></div>
-    ${p.value?`<div class="row"><span>Đã thu <b>${money(p.paid)}</b> / ${money(p.value)}</span><span>${left?'Còn <b>'+money(left)+'</b>':'<b style="color:var(--ok)">Đủ tiền</b>'}</span></div>`:''}
+    ${p.value?`<div class="row money"><span>Đã thu <b>${money(p.paid)}</b> / ${money(p.value)}</span><span>${left?'Còn <b>'+money(left)+'</b>':'<b style="color:var(--ok)">Đủ tiền</b>'}</span></div>`:''}
   </button>
   <div class="mv"><button type="button" data-mv="-1" data-id="${id}" ${p.stage===0?'disabled':''} aria-label="Lùi giai đoạn">← Lùi</button><button type="button" data-mv="1" data-id="${id}" ${p.stage===4?'disabled':''} aria-label="Chuyển giai đoạn tiếp">${p.stage===3?'Hoàn thành ✓':'Tiếp →'}</button></div></article>`;
 }
@@ -249,12 +290,12 @@ const msg=e=>{const m=String(e&&e.message||e);return m==='sai-ma'?'sai mã độ
 function stamp(){setSync('Đã đồng bộ Google Sheets · cả đội thấy cùng dữ liệu · cập nhật lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+' · tự làm mới mỗi 30 giây')}
 async function pull(){
   if(mode!=='sheet'||pending||dlg.open||document.hidden)return;
-  try{const j=await post({op:'doc'});if(pending||dlg.open)return;items=(j.items||[]).map(o=>norm(o));render();stamp()}
+  try{const j=await post({op:'doc'});if(pending||dlg.open)return;const nx=(j.items||[]).map(o=>norm(o));if(JSON.stringify(nx)!==JSON.stringify(items)){items=nx;render()}stamp()}
   catch(e){setSync('Không tải được Google Sheets: '+msg(e)+'.',true)}
 }
 async function startSheet(c){
   const j=await post({op:'doc'},c);
-  cfg=c;mode='sheet';items=(j.items||[]).map(o=>norm(o));
+  cfg=c;mode='sheet';document.documentElement.classList.remove('need');items=(j.items||[]).map(o=>norm(o));
   let old=[];try{old=JSON.parse(localStorage.getItem(LS)||'[]')||[]}catch(e){}
   const have=new Set(items.map(x=>x.id));
   for(const o of old.map(x=>norm(x)).filter(x=>!have.has(x.id))){items.push(o);queue(o.id,{op:'luu',p:o},'Lỗi chuyển dữ liệu cũ')}
@@ -264,7 +305,7 @@ async function startSheet(c){
 }
 function setSync(t,bad){const s=$('#sync');s.textContent=t;s.style.color=bad?'var(--bad)':''}
 function localMode(why){
-  if(mode==='db'||mode==='sheet')return;mode='local';
+  if(mode==='db'||mode==='sheet')return;mode='local';document.documentElement.classList.add('need');
   try{items=(JSON.parse(localStorage.getItem(LS)||'[]')||[]).map(o=>norm(o))}catch(e){items=[]}
   setSync(why+' Đang lưu tạm trên máy này — người khác sẽ không thấy.',true);render();
 }
@@ -316,6 +357,33 @@ $('#q').addEventListener('input',e=>{filt.q=e.target.value;render()});
 $('#fWood').addEventListener('change',e=>{filt.wood=e.target.value;render()});
 for(const [id,k] of [['#fLate','late'],['#fDebt','debt']])$(id).onclick=e=>{filt[k]=!filt[k];e.currentTarget.setAttribute('aria-pressed',filt[k]);render()};
 
+/* ---------- chế độ TV ---------- */
+const root=document.documentElement;
+function setTV(){const on=location.hash==='#tv';if(on===root.classList.contains('tv'))return;root.classList.toggle('tv',on);render()}
+$('#tvOn').onclick=()=>{location.hash='tv'};
+$('#tvOff').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});location.hash='bang'};
+$('#fsBtn').onclick=()=>{const f=document.fullscreenElement?document.exitFullscreen():root.requestFullscreen&&root.requestFullscreen();if(f&&f.catch)f.catch(()=>{})};
+window.addEventListener('hashchange',setTV);
+function clock(){const d=new Date();$('#clock').textContent=pad(d.getHours())+':'+pad(d.getMinutes());$('#clockd').textContent=d.toLocaleDateString('vi-VN',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'})}
+clock();setInterval(clock,15000);
+/* cột nào dài quá màn hình thì tự cuộn chậm, dừng 5 giây ở đầu và cuối */
+const still=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lastT=0;
+function roll(t){
+  const dt=Math.min(100,t-(lastT||t));lastT=t;
+  if(root.classList.contains('tv'))for(const el of document.querySelectorAll('.tv .list')){
+    const max=el.scrollHeight-el.clientHeight;if(max<4){el.scrollTop=0;continue}
+    const s=el._r||(el._r={pos:0,wait:t+5000,end:false});
+    if(t<s.wait)continue;
+    if(s.end){s.pos=0;el.scrollTop=0;s.end=false;s.wait=t+5000;continue}
+    s.pos+=dt*el.clientHeight/24000;
+    if(s.pos>=max){s.pos=max;s.end=true;s.wait=t+5000}
+    el.scrollTop=s.pos;
+  }
+  requestAnimationFrame(roll);
+}
+if(!still)requestAnimationFrame(roll);
+setTV();
 render();
 
 /* ---------- hộp kết nối Google Sheets ---------- */
