@@ -80,6 +80,9 @@ input[type=range]{padding:0;accent-color:var(--acc)}
 .foot .del{color:var(--bad);border-color:currentColor}
 .foot .del.arm{background:var(--bad);color:#fff}
 .err{color:var(--bad);font-size:14px;padding:0 20px}
+.chip.sheet{display:none}.chip.sheet.on{display:inline-block}
+#cdlg form{padding:0}#cdlg .grid{grid-template-columns:minmax(0,1fr)}
+.hint{font-size:14px;color:var(--mute);margin:0}
 @media(max-width:600px){.board{grid-template-columns:repeat(5,86vw)}form .grid{grid-template-columns:minmax(0,1fr)}.stats{gap:8px 20px}.add{flex:1 1 100%}}
 @media(prefers-reduced-motion:no-preference){.card{transition:border-color .15s,transform .15s}.card:hover{transform:translateY(-1px)}}
 </style>
@@ -96,6 +99,7 @@ input[type=range]{padding:0;accent-color:var(--acc)}
   <input type="search" id="q" placeholder="Tìm tên công trình, khách, địa chỉ, người phụ trách…" aria-label="Tìm công trình">
   <button class="chip" id="fLate" aria-pressed="false">Chỉ trễ hạn</button>
   <button class="chip" id="fDebt" aria-pressed="false">Còn nợ tiền</button>
+  <button class="chip sheet" id="sheetBtn">Kết nối Google Sheets</button>
   <button class="add" id="addBtn">+ Thêm công trình</button>
   <div class="sync" id="sync">Đang tải dữ liệu…</div>
 </div>
@@ -128,6 +132,19 @@ input[type=range]{padding:0;accent-color:var(--acc)}
   </form>
 </dialog>
 
+<dialog id="cdlg">
+  <form id="cfrm" method="dialog">
+    <div class="dh"><h2>Kết nối Google Sheets</h2><button type="button" class="x" id="cclose" aria-label="Đóng">×</button></div>
+    <div class="grid">
+      <p class="hint">Nhập mã đội một lần trên mỗi máy. Sau đó cả đội cùng xem và sửa chung một bảng tính.</p>
+      <label id="urlWrap">Địa chỉ ứng dụng web (Apps Script)<input name="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+      <label>Mã đội<input name="k" autocomplete="off" placeholder="Hỏi người quản lý"></label>
+    </div>
+    <p class="err" id="cerr"></p>
+    <div class="foot"><button type="button" id="cout">Ngắt trên máy này</button><button type="submit" class="save" id="cgo">Kết nối</button></div>
+  </form>
+</dialog>
+
 <script>
 {
 const STAGES=['Khảo sát & đo','Sản xuất tại xưởng','Vận chuyển & lắp đặt','Nghiệm thu','Hoàn thành'];
@@ -140,9 +157,10 @@ const daysLeft=s=>s?Math.round(dayNum(s)-dayNum(today())):null;
 const num=v=>Number(String(v??'').replace(/[^\d]/g,''))||0;
 const money=n=>{n=Number(n)||0;if(n>=1e9)return (n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tỷ';if(n>=1e6)return (n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tr';return n.toLocaleString('vi-VN')+' đ'};
 const vnDate=s=>{if(!s)return '';const [y,m,d]=s.split('-');return d+'/'+m+'/'+y};
-const LS='cong-trinh-tam';
+const LS='cong-trinh-tam',LS_CFG='cong-trinh-sheet';
+const SHEET_URL=''; // địa chỉ ứng dụng web Apps Script, điền sau khi triển khai
 
-let items=[],db=null,mode='loading',editing=null,draftLogs=[];
+let items=[],db=null,mode='loading',editing=null,draftLogs=[],cfg=null,pending=0;
 const filt={q:'',late:false,debt:false};
 const chains={};
 
@@ -183,23 +201,53 @@ function card(p){
 }
 
 /* ---------- lưu trữ ---------- */
-function norm(o,id){return{id:o.id||id,name:String(o.name||'Không tên'),customer:o.customer||'',phone:o.phone||'',address:o.address||'',manager:o.manager||'',start:o.start||'',due:o.due||'',value:num(o.value),paid:num(o.paid),progress:Math.min(100,Math.max(0,Number(o.progress)||0)),stage:Math.min(4,Math.max(0,Number(o.stage)||0)),note:o.note||'',logs:Array.isArray(o.logs)?o.logs:[],sample:!!o.sample,updated:o.updated||''}}
+function norm(o,id){return{id:o.id||id,name:String(o.name||'Không tên'),customer:o.customer||'',phone:o.phone||'',address:o.address||'',manager:o.manager||'',start:o.start||'',due:o.due||'',value:num(o.value),paid:num(o.paid),progress:Math.min(100,Math.max(0,Number(o.progress)||0)),stage:Math.min(4,Math.max(0,Number(o.stage)||0)),note:o.note||'',logs:Array.isArray(o.logs)?o.logs:[],sample:o.sample===true||o.sample==='true',updated:o.updated||''}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}}
 function put(p){
   p.updated=new Date().toISOString();
   if(mode==='db'){
     const i=items.findIndex(x=>x.id===p.id);if(i<0)items.push(p);else items[i]=p;render();
     chains[p.id]=(chains[p.id]||Promise.resolve()).then(()=>db.doc('projects/'+p.id).set(p)).catch(e=>setSync('Lỗi lưu: '+(e&&e.message||e)+'. Bạn cần quyền chỉnh sửa trang này.',true));
+  }else if(mode==='sheet'){
+    const i=items.findIndex(x=>x.id===p.id);if(i<0)items.push(p);else items[i]=p;render();
+    queue(p.id,{op:'luu',p},'Lỗi lưu');
   }else{const i=items.findIndex(x=>x.id===p.id);if(i<0)items.push(p);else items[i]=p;saveLocal();render()}
 }
 function remove(id){
   items=items.filter(x=>x.id!==id);render();
   if(mode==='db')(chains[id]||Promise.resolve()).then(()=>db.doc('projects/'+id).delete()).catch(e=>setSync('Lỗi xoá: '+(e&&e.message||e),true));
+  else if(mode==='sheet')queue(id,{op:'xoa',id},'Lỗi xoá');
   else saveLocal();
+}
+/* Google Sheets */
+async function post(body,c=cfg){
+  const r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,k:c.k})});
+  const j=await r.json();if(j.loi)throw new Error(j.loi);return j;
+}
+function queue(id,body,what){
+  pending++;setSync('Đang lưu lên Google Sheets…');
+  chains[id]=(chains[id]||Promise.resolve()).then(()=>post(body)).then(()=>stamp()).catch(e=>setSync(what+': '+msg(e)+'. Kiểm tra mạng rồi lưu lại.',true)).finally(()=>pending--);
+}
+const msg=e=>{const m=String(e&&e.message||e);return m==='sai-ma'?'sai mã đội':m==='Failed to fetch'?'không kết nối được':m};
+function stamp(){setSync('Đã đồng bộ Google Sheets · cả đội thấy cùng dữ liệu · cập nhật lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+' · tự làm mới mỗi 30 giây')}
+async function pull(){
+  if(mode!=='sheet'||pending||dlg.open||document.hidden)return;
+  try{const j=await post({op:'doc'});if(pending||dlg.open)return;items=(j.items||[]).map(o=>norm(o));render();stamp()}
+  catch(e){setSync('Không tải được Google Sheets: '+msg(e)+'.',true)}
+}
+async function startSheet(c){
+  const j=await post({op:'doc'},c);
+  cfg=c;mode='sheet';items=(j.items||[]).map(o=>norm(o));
+  let old=[];try{old=JSON.parse(localStorage.getItem(LS)||'[]')||[]}catch(e){}
+  const have=new Set(items.map(x=>x.id));
+  for(const o of old.map(x=>norm(x)).filter(x=>!have.has(x.id))){items.push(o);queue(o.id,{op:'luu',p:o},'Lỗi chuyển dữ liệu cũ')}
+  try{localStorage.removeItem(LS)}catch(e){}
+  render();if(!pending)stamp();
+  $('#sheetBtn').textContent='Google Sheets ✓';
 }
 function setSync(t,bad){const s=$('#sync');s.textContent=t;s.style.color=bad?'var(--bad)':''}
 function localMode(why){
-  if(mode==='db')return;mode='local';
+  if(mode==='db'||mode==='sheet')return;mode='local';
   try{items=(JSON.parse(localStorage.getItem(LS)||'[]')||[]).map(o=>norm(o))}catch(e){items=[]}
   setSync(why+' Đang lưu tạm trên máy này — người khác sẽ không thấy.',true);render();
 }
@@ -251,11 +299,41 @@ for(const [id,k] of [['#fLate','late'],['#fDebt','debt']])$(id).onclick=e=>{filt
 
 render();
 
+/* ---------- hộp kết nối Google Sheets ---------- */
+const cdlg=$('#cdlg'),cfrm=$('#cfrm');
+function openC(){
+  cfrm.elements.url.value=(cfg&&cfg.url)||SHEET_URL;cfrm.elements.k.value=(cfg&&cfg.k)||'';
+  $('#urlWrap').style.display=SHEET_URL?'none':'';$('#cerr').textContent='';$('#cout').style.visibility=cfg?'visible':'hidden';
+  cdlg.showModal();
+}
+$('#sheetBtn').onclick=openC;
+$('#cclose').onclick=()=>cdlg.close();
+$('#cout').onclick=()=>{try{localStorage.removeItem(LS_CFG)}catch(e){}location.reload()};
+cfrm.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const c={url:cfrm.elements.url.value.trim()||SHEET_URL,k:cfrm.elements.k.value.trim()};
+  if(!/^https:\/\/script\.google\.com\//.test(c.url)){$('#cerr').textContent='Địa chỉ phải bắt đầu bằng https://script.google.com/';return}
+  if(!c.k){$('#cerr').textContent='Cần nhập mã đội.';return}
+  $('#cgo').disabled=true;$('#cerr').textContent='Đang kết nối…';
+  try{await startSheet(c);try{localStorage.setItem(LS_CFG,JSON.stringify(c))}catch(x){}cdlg.close()}
+  catch(x){$('#cerr').textContent='Không kết nối được: '+msg(x)+'.'}
+  finally{$('#cgo').disabled=false}
+});
+setInterval(pull,30000);
+document.addEventListener('visibilitychange',pull);
+
 /* ---------- kết nối dữ liệu chung ---------- */
+async function noClaude(){
+  $('#sheetBtn').classList.add('on');
+  let c=null;try{c=JSON.parse(localStorage.getItem(LS_CFG)||'null')}catch(e){}
+  if(c&&c.url&&c.k){try{await startSheet(c);return}catch(e){localMode('Không kết nối được Google Sheets ('+msg(e)+').');return}}
+  localMode('Chưa kết nối Google Sheets — bấm “Kết nối Google Sheets” và nhập mã đội.');
+}
+if(!window.claude){noClaude()}else{
 const timer=setTimeout(()=>localMode('Chưa kết nối được dữ liệu chung (có thể bạn chưa đăng nhập).'),12000);
 (async()=>{
   try{
-    db=window.claude&&await window.claude.use('db');
+    db=await window.claude.use('db');
     if(!db){clearTimeout(timer);localMode('Không mở được dữ liệu chung.');return}
     let first=true;
     db.collection('projects').onSnapshot(snap=>{
@@ -268,6 +346,7 @@ const timer=setTimeout(()=>localMode('Chưa kết nối được dữ liệu chu
     },err=>{clearTimeout(timer);localMode('Lỗi tải dữ liệu chung: '+(err&&err.message||err)+'.')});
   }catch(e){clearTimeout(timer);localMode('Không mở được dữ liệu chung.')}
 })();
+}
 }
 </script>
 </body>
