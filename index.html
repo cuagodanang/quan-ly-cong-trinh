@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quản lý công trình</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="claude:search" content="Bảng quản lý các công trình cửa gỗ đang thi công, chia cột theo giai đoạn từ khảo sát, sản xuất, lắp đặt đến nghiệm thu. Mỗi công trình có hạn bàn giao, tiến độ, tiền đã thu và nhật ký công trường. Giống bảng kanban hoặc bảng tiến độ công trường.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bảng điều hành xưởng — gọn, rõ, dùng hằng ngày
+   IDEA: tấm bảng tiến độ treo ở công trường, mỗi công trình là một phiếu ghim theo giai đoạn
+   PICTURE: chính cái bảng 5 cột giai đoạn, phiếu có thanh tiến độ và hạn bàn giao
+   COLOUR and TYPE: giấy mộc #F3EEE3, mực tàu #111, đất nung #D9541E; Be Vietnam Pro
+   LAYOUT: tiêu đề + 4 con số, thanh lọc, bảng cột cuộn ngang trên điện thoại */
+:root{color-scheme:light dark;--bg:light-dark(#F3EEE3,#141311);--card:light-dark(#fffdf8,#1f1d1a);--ink:light-dark(#111,#f1ece2);--mute:light-dark(#555350,#a9a49b);--line:light-dark(#d1cdc4,#38352f);--acc:#D9541E;--acc2:light-dark(#b8441a,#ec7a4c);--soft:light-dark(#efd7c5,#3a2418);--ok:light-dark(#2f6b3a,#7cc48a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header.band{padding-bottom:12px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;border-top:8px solid var(--ink)}
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+.sub{margin:6px 0 0;color:var(--mute);font-size:15px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px}
+.st b{display:block;font-size:clamp(26px,3.4vw,36px);font-weight:800;line-height:1.1;white-space:nowrap}
+.st span{font-size:13px;color:var(--mute)}
+.st.warn b{color:var(--bad)}.st.hot b{color:var(--acc2)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(4vw,16px);border-block:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.bar input[type=search]{flex:1 1 220px;height:44px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 12px;font-size:16px}
+.chip{height:44px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:22px;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.add{height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600}
+.sync{font-size:13px;color:var(--mute);width:100%}
+.board{display:grid;grid-template-columns:repeat(5,minmax(250px,1fr));gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:18px max(4vw,16px) 40px}
+.col{scroll-snap-align:start;background:light-dark(#ebe5d8,#1a1916);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:10px;min-height:200px}
+.col h2{font-size:15px;margin:2px 4px 2px;display:flex;justify-content:space-between;font-weight:600}
+.col h2 i{font-style:normal;color:var(--mute);font-weight:500}
+.col.done{opacity:.8}
+.empty{color:var(--mute);font-size:14px;padding:14px 6px;text-align:center;border:1px dashed var(--line);border-radius:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 12px 10px;text-align:left;width:100%;display:block;box-shadow:0 1px 0 var(--line)}
+.card:hover{border-color:var(--ink)}
+.card.late{border-left:5px solid var(--bad)}
+.card-open{display:block;width:100%;padding:0;border:0;background:none;text-align:left;cursor:pointer;border-radius:6px}
+.card h3{margin:0;font-size:16px;line-height:1.3;font-weight:600}
+.meta{font-size:13px;color:var(--mute);margin:3px 0 8px;overflow-wrap:anywhere}
+.due{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--soft);white-space:nowrap}
+.due.late{background:var(--bad);color:#fff}.due.ok{background:transparent;border:1px solid var(--line);color:var(--mute);font-weight:500}
+.prog{height:8px;background:var(--line);border-radius:4px;margin:10px 0 6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc)}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
+.row b{color:var(--ink);font-weight:600;white-space:nowrap}
+.tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:2px}
+.mv{display:flex;gap:6px;margin-top:8px}
+.mv button{flex:1;height:36px;border:1px solid var(--line);background:transparent;border-radius:6px;font-size:13px}
+.mv button:disabled{opacity:.35;cursor:default}
+dialog{border:0;border-radius:14px;padding:0;width:min(680px,96vw);max-height:92vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
+.dh h2{margin:0;font-size:20px}
+.x{width:44px;height:44px;border:0;background:transparent;font-size:26px;line-height:1}
+form .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;padding:16px 20px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+label.w{grid-column:1/-1}
+form input,form select,form textarea{height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);font-size:16px;color:var(--ink)}
+form textarea{height:auto;min-height:70px;padding:8px 10px;resize:vertical}
+input[type=range]{padding:0;accent-color:var(--acc)}
+.logs{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px}
+.logs h3{margin:0 0 8px;font-size:15px}
+.logs ul{list-style:none;margin:0 0 10px;padding:0;max-height:200px;overflow:auto}
+.logs li{display:grid;grid-template-columns:88px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.logs li time{color:var(--mute);white-space:nowrap}
+.lg{display:flex;gap:8px}.lg input{flex:1}
+.lg button,.foot button{height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:transparent}
+.foot{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:14px 20px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--card)}
+.foot .save{background:var(--acc);color:#fff;border:0;font-weight:600;padding:0 24px}
+.foot .del{color:var(--bad);border-color:currentColor}
+.foot .del.arm{background:var(--bad);color:#fff}
+.err{color:var(--bad);font-size:14px;padding:0 20px}
+@media(max-width:600px){.board{grid-template-columns:repeat(5,86vw)}form .grid{grid-template-columns:minmax(0,1fr)}.stats{gap:8px 20px}.add{flex:1 1 100%}}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .15s,transform .15s}.card:hover{transform:translateY(-1px)}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div>
+    <h1>Công trình đang thi công</h1>
+    <p class="sub">Cửa gỗ Sunflower · bảng tiến độ chung cho xưởng và đội lắp đặt</p>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+<div class="bar">
+  <input type="search" id="q" placeholder="Tìm tên công trình, khách, địa chỉ, người phụ trách…" aria-label="Tìm công trình">
+  <button class="chip" id="fLate" aria-pressed="false">Chỉ trễ hạn</button>
+  <button class="chip" id="fDebt" aria-pressed="false">Còn nợ tiền</button>
+  <button class="add" id="addBtn">+ Thêm công trình</button>
+  <div class="sync" id="sync">Đang tải dữ liệu…</div>
+</div>
+<main class="board" id="board"></main>
+
+<dialog id="dlg">
+  <form id="frm" method="dialog">
+    <div class="dh"><h2 id="dTitle">Công trình</h2><button type="button" class="x" id="close" aria-label="Đóng">×</button></div>
+    <div class="grid">
+      <label class="w">Tên công trình *<input name="name" required placeholder="VD: Biệt thự anh Minh – Hoà Xuân"></label>
+      <label>Khách hàng<input name="customer"></label>
+      <label>Số điện thoại<input name="phone" inputmode="tel"></label>
+      <label class="w">Địa chỉ<input name="address"></label>
+      <label>Người phụ trách<input name="manager"></label>
+      <label>Giai đoạn<select name="stage" id="stageSel"></select></label>
+      <label>Ngày bắt đầu<input type="date" name="start"></label>
+      <label>Hạn bàn giao<input type="date" name="due"></label>
+      <label>Giá trị hợp đồng (đ)<input name="value" inputmode="numeric" placeholder="0"></label>
+      <label>Đã thu (đ)<input name="paid" inputmode="numeric" placeholder="0"></label>
+      <label class="w">Tiến độ: <span id="pv">0%</span><input type="range" name="progress" min="0" max="100" step="5" value="0"></label>
+      <label class="w">Hạng mục / ghi chú<textarea name="note" placeholder="VD: 6 cửa phòng HDF sơn trắng, 1 cửa chính gỗ lim 4 cánh"></textarea></label>
+      <div class="logs">
+        <h3>Nhật ký công trình</h3>
+        <ul id="logList"></ul>
+        <div class="lg"><input id="logIn" placeholder="Hôm nay làm gì, vướng gì…" aria-label="Thêm nhật ký"><button type="button" id="logAdd">Thêm</button></div>
+      </div>
+    </div>
+    <p class="err" id="err"></p>
+    <div class="foot"><button type="button" class="del" id="del">Xoá công trình</button><span style="display:flex;gap:10px"><button type="button" id="cancel">Huỷ</button><button type="submit" class="save">Lưu</button></span></div>
+  </form>
+</dialog>
+
+<script>
+{
+const STAGES=['Khảo sát & đo','Sản xuất tại xưởng','Vận chuyển & lắp đặt','Nghiệm thu','Hoàn thành'];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const dayNum=s=>{const [y,m,d]=String(s).split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
+const daysLeft=s=>s?Math.round(dayNum(s)-dayNum(today())):null;
+const num=v=>Number(String(v??'').replace(/[^\d]/g,''))||0;
+const money=n=>{n=Number(n)||0;if(n>=1e9)return (n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tỷ';if(n>=1e6)return (n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tr';return n.toLocaleString('vi-VN')+' đ'};
+const vnDate=s=>{if(!s)return '';const [y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const LS='cong-trinh-tam';
+
+let items=[],db=null,mode='loading',editing=null,draftLogs=[];
+const filt={q:'',late:false,debt:false};
+const chains={};
+
+$('#stageSel').innerHTML=STAGES.map((s,i)=>`<option value="${i}">${s}</option>`).join('');
+
+function isLate(p){const d=daysLeft(p.due);return p.stage<4&&d!==null&&d<0}
+function render(){
+  const act=items.filter(p=>p.stage<4);
+  const late=act.filter(isLate).length;
+  const soon=act.filter(p=>{const d=daysLeft(p.due);return d!==null&&d>=0&&d<=7}).length;
+  const debt=items.reduce((a,p)=>a+Math.max(0,(p.value||0)-(p.paid||0)),0);
+  $('#stats').innerHTML=`<div class="st"><b>${act.length}</b><span>đang thi công</span></div><div class="st ${late?'warn':''}"><b>${late}</b><span>trễ hạn</span></div><div class="st ${soon?'hot':''}"><b>${soon}</b><span>bàn giao trong 7 ngày</span></div><div class="st"><b>${money(debt)}</b><span>còn phải thu</span></div>`;
+  const q=filt.q.trim().toLowerCase();
+  const shown=items.filter(p=>(!q||[p.name,p.customer,p.address,p.manager,p.phone].join(' ').toLowerCase().includes(q))&&(!filt.late||isLate(p))&&(!filt.debt||(p.value||0)>(p.paid||0)));
+  $('#board').innerHTML=STAGES.map((s,i)=>{
+    const list=shown.filter(p=>p.stage===i).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+    return `<section class="col ${i===4?'done':''}" aria-label="${s}"><h2>${s}<i>${list.length}</i></h2>${list.length?list.map(card).join(''):`<div class="empty">${i===0&&!items.length?'Chưa có công trình nào. Bấm “+ Thêm công trình”.':'Trống'}</div>`}</section>`}).join('');
+}
+function card(p){
+  const d=daysLeft(p.due);let due='';
+  if(p.stage===4)due=`<span class="due ok">Đã bàn giao</span>`;
+  else if(d===null)due=`<span class="due ok">Chưa có hạn</span>`;
+  else if(d<0)due=`<span class="due late">Trễ ${-d} ngày</span>`;
+  else if(d===0)due=`<span class="due">Hạn hôm nay</span>`;
+  else due=`<span class="due ${d>14?'ok':''}">Còn ${d} ngày · ${esc(vnDate(p.due))}</span>`;
+  const left=Math.max(0,(p.value||0)-(p.paid||0));
+  const pr=Math.min(100,Math.max(0,Number(p.progress)||0));
+  const id=esc(p.id);
+  return `<article class="card ${isLate(p)?'late':''}"><button type="button" class="card-open" data-id="${id}">
+    <h3>${esc(p.name)}${p.sample?'<span class="tag">mẫu</span>':''}</h3>
+    <div class="meta">${esc([p.customer,p.address].filter(Boolean).join(' · '))}</div>
+    ${due}
+    <div class="prog" title="Tiến độ ${pr}%"><i style="width:${pr}%"></i></div>
+    <div class="row"><span>Tiến độ <b>${pr}%</b></span><span>${p.manager?'Phụ trách <b>'+esc(p.manager)+'</b>':''}</span></div>
+    ${p.value?`<div class="row"><span>Đã thu <b>${money(p.paid)}</b> / ${money(p.value)}</span><span>${left?'Còn <b>'+money(left)+'</b>':'<b style="color:var(--ok)">Đủ tiền</b>'}</span></div>`:''}
+  </button>
+  <div class="mv"><button type="button" data-mv="-1" data-id="${id}" ${p.stage===0?'disabled':''} aria-label="Lùi giai đoạn">← Lùi</button><button type="button" data-mv="1" data-id="${id}" ${p.stage===4?'disabled':''} aria-label="Chuyển giai đoạn tiếp">${p.stage===3?'Hoàn thành ✓':'Tiếp →'}</button></div></article>`;
+}
+
+/* ---------- lưu trữ ---------- */
+function norm(o,id){return{id:o.id||id,name:String(o.name||'Không tên'),customer:o.customer||'',phone:o.phone||'',address:o.address||'',manager:o.manager||'',start:o.start||'',due:o.due||'',value:num(o.value),paid:num(o.paid),progress:Math.min(100,Math.max(0,Number(o.progress)||0)),stage:Math.min(4,Math.max(0,Number(o.stage)||0)),note:o.note||'',logs:Array.isArray(o.logs)?o.logs:[],sample:!!o.sample,updated:o.updated||''}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}}
+function put(p){
+  p.updated=new Date().toISOString();
+  if(mode==='db'){
+    const i=items.findIndex(x=>x.id===p.id);if(i<0)items.push(p);else items[i]=p;render();
+    chains[p.id]=(chains[p.id]||Promise.resolve()).then(()=>db.doc('projects/'+p.id).set(p)).catch(e=>setSync('Lỗi lưu: '+(e&&e.message||e)+'. Bạn cần quyền chỉnh sửa trang này.',true));
+  }else{const i=items.findIndex(x=>x.id===p.id);if(i<0)items.push(p);else items[i]=p;saveLocal();render()}
+}
+function remove(id){
+  items=items.filter(x=>x.id!==id);render();
+  if(mode==='db')(chains[id]||Promise.resolve()).then(()=>db.doc('projects/'+id).delete()).catch(e=>setSync('Lỗi xoá: '+(e&&e.message||e),true));
+  else saveLocal();
+}
+function setSync(t,bad){const s=$('#sync');s.textContent=t;s.style.color=bad?'var(--bad)':''}
+function localMode(why){
+  if(mode==='db')return;mode='local';
+  try{items=(JSON.parse(localStorage.getItem(LS)||'[]')||[]).map(o=>norm(o))}catch(e){items=[]}
+  setSync(why+' Đang lưu tạm trên máy này — người khác sẽ không thấy.',true);render();
+}
+
+/* ---------- hộp sửa ---------- */
+const frm=$('#frm'),dlg=$('#dlg');
+function openDlg(p){
+  editing=p?p.id:null;draftLogs=p?[...p.logs]:[];
+  frm.reset();$('#err').textContent='';
+  const v=p||{stage:0,progress:0,start:today()};
+  for(const k of ['name','customer','phone','address','manager','start','due','note'])frm.elements[k].value=v[k]||'';
+  frm.elements.value.value=v.value?Number(v.value).toLocaleString('vi-VN'):'';
+  frm.elements.paid.value=v.paid?Number(v.paid).toLocaleString('vi-VN'):'';
+  frm.elements.stage.value=v.stage;frm.elements.progress.value=v.progress;$('#pv').textContent=v.progress+'%';
+  $('#dTitle').textContent=p?'Sửa công trình':'Thêm công trình';
+  $('#del').style.visibility=p?'visible':'hidden';$('#del').classList.remove('arm');$('#del').textContent='Xoá công trình';
+  drawLogs();dlg.showModal();if(!p)frm.elements.name.focus();
+}
+function drawLogs(){
+  $('#logList').innerHTML=draftLogs.length?draftLogs.slice().sort((a,b)=>String(b.d).localeCompare(String(a.d))).map(l=>`<li><time>${esc(vnDate(l.d))}</time><span>${esc(l.t)}</span></li>`).join(''):'<li><span></span><span style="color:var(--mute)">Chưa có ghi chép.</span></li>';
+}
+function addLog(){const t=$('#logIn').value.trim();if(!t)return;draftLogs.push({d:today(),t});$('#logIn').value='';drawLogs()}
+$('#logAdd').onclick=addLog;
+$('#logIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addLog()}});
+frm.elements.progress.addEventListener('input',e=>$('#pv').textContent=e.target.value+'%');
+for(const k of ['value','paid'])frm.elements[k].addEventListener('input',e=>{const n=num(e.target.value);e.target.value=n?n.toLocaleString('vi-VN'):''});
+frm.addEventListener('submit',e=>{
+  e.preventDefault();
+  if($('#logIn').value.trim())addLog();
+  const f=frm.elements,name=f.name.value.trim();
+  if(!name){$('#err').textContent='Cần nhập tên công trình.';f.name.focus();return}
+  const old=items.find(x=>x.id===editing);
+  const p=norm({...(old||{}),id:editing||('ct'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),name,customer:f.customer.value.trim(),phone:f.phone.value.trim(),address:f.address.value.trim(),manager:f.manager.value.trim(),start:f.start.value,due:f.due.value,value:f.value.value,paid:f.paid.value,progress:f.progress.value,stage:f.stage.value,note:f.note.value.trim(),logs:draftLogs});
+  if(p.stage===4)p.progress=100;
+  put(p);dlg.close();
+});
+$('#close').onclick=$('#cancel').onclick=()=>dlg.close();
+$('#del').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Bấm lần nữa để xoá hẳn';return}remove(editing);dlg.close()};
+
+/* ---------- bảng ---------- */
+$('#board').addEventListener('click',e=>{
+  const mv=e.target.closest('[data-mv]');
+  if(mv){const p=items.find(x=>x.id===mv.dataset.id);if(!p)return;const n=norm({...p,logs:[...p.logs]});n.stage=Math.min(4,Math.max(0,p.stage+Number(mv.dataset.mv)));if(n.stage===4)n.progress=100;n.logs.push({d:today(),t:'Chuyển sang: '+STAGES[n.stage]});put(n);return}
+  const o=e.target.closest('.card-open');if(o){const p=items.find(x=>x.id===o.dataset.id);if(p)openDlg(p)}
+});
+$('#addBtn').onclick=()=>openDlg(null);
+$('#q').addEventListener('input',e=>{filt.q=e.target.value;render()});
+for(const [id,k] of [['#fLate','late'],['#fDebt','debt']])$(id).onclick=e=>{filt[k]=!filt[k];e.currentTarget.setAttribute('aria-pressed',filt[k]);render()};
+
+render();
+
+/* ---------- kết nối dữ liệu chung ---------- */
+const timer=setTimeout(()=>localMode('Chưa kết nối được dữ liệu chung (có thể bạn chưa đăng nhập).'),12000);
+(async()=>{
+  try{
+    db=window.claude&&await window.claude.use('db');
+    if(!db){clearTimeout(timer);localMode('Không mở được dữ liệu chung.');return}
+    let first=true;
+    db.collection('projects').onSnapshot(snap=>{
+      clearTimeout(timer);
+      if(mode==='local'&&first){setSync('Đã kết nối lại dữ liệu chung. Những gì vừa lưu tạm trên máy này không được gửi lên.',true)}
+      mode='db';first=false;
+      items=snap.docs.map(d=>norm(d.data(),d.id));
+      if(!$('#sync').style.color)setSync('Đã đồng bộ · ai mở trang cũng thấy cùng dữ liệu · cập nhật lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}));
+      render();
+    },err=>{clearTimeout(timer);localMode('Lỗi tải dữ liệu chung: '+(err&&err.message||err)+'.')});
+  }catch(e){clearTimeout(timer);localMode('Không mở được dữ liệu chung.')}
+})();
+}
+</script>
+</body>
+</html>
