@@ -53,6 +53,17 @@ h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;margin:0;font-weight:800;le
 .prog i{display:block;height:100%;background:var(--acc)}
 .row{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
 .row b{color:var(--ink);font-weight:600;white-space:nowrap}
+.woods{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.wd{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:2px 9px 2px 6px;border-radius:10px;background:var(--wbg);color:var(--wink);white-space:nowrap}
+.wd::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--wc)}
+.w-lim{--wc:#8e2b1c;--wbg:light-dark(#f3ddd6,#3a1d17);--wink:light-dark(#6e2114,#f0b9ab)}
+.w-teak{--wc:#c8902f;--wbg:light-dark(#f6ead2,#3a2e17);--wink:light-dark(#7a5512,#ecc98a)}
+.w-kien{--wc:light-dark(#4a3424,#9a7a60);--wbg:light-dark(#e6ddd5,#2c241e);--wink:light-dark(#3b2a1d,#d8c3b0)}
+.wpick{display:flex;flex-wrap:wrap;gap:8px}
+.wpick label{flex-direction:row;align-items:center;gap:8px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;color:var(--ink);font-size:15px;cursor:pointer}
+.wpick input{width:18px;height:18px;accent-color:var(--acc)}
+.wpick label:has(input:checked){border-color:var(--ink);background:var(--soft)}
+.bar select{height:44px;border:1px solid var(--line);background:var(--card);border-radius:22px;padding:0 12px;font-size:15px;color:var(--ink)}
 .tag{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:2px}
 .mv{display:flex;gap:6px;margin-top:8px}
 .mv button{flex:1;height:36px;border:1px solid var(--line);background:transparent;border-radius:6px;font-size:13px}
@@ -97,6 +108,7 @@ input[type=range]{padding:0;accent-color:var(--acc)}
 </header>
 <div class="bar">
   <input type="search" id="q" placeholder="Tìm tên công trình, khách, địa chỉ, người phụ trách…" aria-label="Tìm công trình">
+  <select id="fWood" aria-label="Lọc theo loại gỗ"><option value="">Mọi loại gỗ</option><option>Lim</option><option>Teak</option><option>Kiền Kiền</option></select>
   <button class="chip" id="fLate" aria-pressed="false">Chỉ trễ hạn</button>
   <button class="chip" id="fDebt" aria-pressed="false">Còn nợ tiền</button>
   <button class="chip sheet" id="sheetBtn">Kết nối Google Sheets</button>
@@ -113,6 +125,7 @@ input[type=range]{padding:0;accent-color:var(--acc)}
       <label>Khách hàng<input name="customer"></label>
       <label>Số điện thoại<input name="phone" inputmode="tel"></label>
       <label class="w">Địa chỉ<input name="address"></label>
+      <div class="w" style="grid-column:1/-1"><div style="font-size:13px;color:var(--mute);font-weight:500;margin-bottom:6px">Loại gỗ</div><div class="wpick" id="wpick"></div></div>
       <label>Người phụ trách<input name="manager"></label>
       <label>Giai đoạn<select name="stage" id="stageSel"></select></label>
       <label>Ngày bắt đầu<input type="date" name="start"></label>
@@ -147,6 +160,7 @@ input[type=range]{padding:0;accent-color:var(--acc)}
 
 <script>
 {
+const WOODS=[['Lim','w-lim'],['Teak','w-teak'],['Kiền Kiền','w-kien']];
 const STAGES=['Khảo sát & đo','Sản xuất tại xưởng','Vận chuyển & lắp đặt','Nghiệm thu','Hoàn thành'];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -161,9 +175,11 @@ const LS='cong-trinh-tam',LS_CFG='cong-trinh-sheet';
 const SHEET_URL='https://script.google.com/macros/s/AKfycbzF-hG777yXXnlCfz362yp2VdnZse3F-bq3B3VU9Q5ryoE0g11CmRzyH7fRubVBPnuk3A/exec'; // địa chỉ ứng dụng web Apps Script, điền sau khi triển khai
 
 let items=[],db=null,mode='loading',editing=null,draftLogs=[],cfg=null,pending=0;
-const filt={q:'',late:false,debt:false};
+const filt={q:'',late:false,debt:false,wood:''};
 const chains={};
 
+$('#wpick').innerHTML=WOODS.map(([w])=>`<label><input type="checkbox" name="wood" value="${w}">${w}</label>`).join('');
+const woodList=p=>String(p.wood||'').split(',').map(x=>x.trim()).filter(Boolean);
 $('#stageSel').innerHTML=STAGES.map((s,i)=>`<option value="${i}">${s}</option>`).join('');
 
 function isLate(p){const d=daysLeft(p.due);return p.stage<4&&d!==null&&d<0}
@@ -174,7 +190,7 @@ function render(){
   const debt=items.reduce((a,p)=>a+Math.max(0,(p.value||0)-(p.paid||0)),0);
   $('#stats').innerHTML=`<div class="st"><b>${act.length}</b><span>đang thi công</span></div><div class="st ${late?'warn':''}"><b>${late}</b><span>trễ hạn</span></div><div class="st ${soon?'hot':''}"><b>${soon}</b><span>bàn giao trong 7 ngày</span></div><div class="st"><b>${money(debt)}</b><span>còn phải thu</span></div>`;
   const q=filt.q.trim().toLowerCase();
-  const shown=items.filter(p=>(!q||[p.name,p.customer,p.address,p.manager,p.phone].join(' ').toLowerCase().includes(q))&&(!filt.late||isLate(p))&&(!filt.debt||(p.value||0)>(p.paid||0)));
+  const shown=items.filter(p=>(!q||[p.name,p.customer,p.address,p.manager,p.phone,p.wood].join(' ').toLowerCase().includes(q))&&(!filt.late||isLate(p))&&(!filt.debt||(p.value||0)>(p.paid||0))&&(!filt.wood||woodList(p).includes(filt.wood)));
   $('#board').innerHTML=STAGES.map((s,i)=>{
     const list=shown.filter(p=>p.stage===i).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
     return `<section class="col ${i===4?'done':''}" aria-label="${s}"><h2>${s}<i>${list.length}</i></h2>${list.length?list.map(card).join(''):`<div class="empty">${i===0&&!items.length?'Chưa có công trình nào. Bấm “+ Thêm công trình”.':'Trống'}</div>`}</section>`}).join('');
@@ -192,6 +208,7 @@ function card(p){
   return `<article class="card ${isLate(p)?'late':''}"><button type="button" class="card-open" data-id="${id}">
     <h3>${esc(p.name)}${p.sample?'<span class="tag">mẫu</span>':''}</h3>
     <div class="meta">${esc([p.customer,p.address].filter(Boolean).join(' · '))}</div>
+    ${woodList(p).length?`<div class="woods">${woodList(p).map(w=>`<span class="wd ${(WOODS.find(x=>x[0]===w)||[,'w-kien'])[1]}">${esc(w)}</span>`).join('')}</div>`:''}
     ${due}
     <div class="prog" title="Tiến độ ${pr}%"><i style="width:${pr}%"></i></div>
     <div class="row"><span>Tiến độ <b>${pr}%</b></span><span>${p.manager?'Phụ trách <b>'+esc(p.manager)+'</b>':''}</span></div>
@@ -201,7 +218,7 @@ function card(p){
 }
 
 /* ---------- lưu trữ ---------- */
-function norm(o,id){return{id:o.id||id,name:String(o.name||'Không tên'),customer:o.customer||'',phone:o.phone||'',address:o.address||'',manager:o.manager||'',start:o.start||'',due:o.due||'',value:num(o.value),paid:num(o.paid),progress:Math.min(100,Math.max(0,Number(o.progress)||0)),stage:Math.min(4,Math.max(0,Number(o.stage)||0)),note:o.note||'',logs:Array.isArray(o.logs)?o.logs:[],sample:o.sample===true||o.sample==='true',updated:o.updated||''}}
+function norm(o,id){return{id:o.id||id,name:String(o.name||'Không tên'),customer:o.customer||'',phone:o.phone||'',address:o.address||'',manager:o.manager||'',start:o.start||'',due:o.due||'',value:num(o.value),paid:num(o.paid),progress:Math.min(100,Math.max(0,Number(o.progress)||0)),stage:Math.min(4,Math.max(0,Number(o.stage)||0)),note:o.note||'',wood:String(o.wood||''),logs:Array.isArray(o.logs)?o.logs:[],sample:o.sample===true||o.sample==='true',updated:o.updated||''}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}}
 function put(p){
   p.updated=new Date().toISOString();
@@ -261,6 +278,7 @@ function openDlg(p){
   for(const k of ['name','customer','phone','address','manager','start','due','note'])frm.elements[k].value=v[k]||'';
   frm.elements.value.value=v.value?Number(v.value).toLocaleString('vi-VN'):'';
   frm.elements.paid.value=v.paid?Number(v.paid).toLocaleString('vi-VN'):'';
+  for(const c of frm.querySelectorAll('[name=wood]'))c.checked=woodList(v).includes(c.value);
   frm.elements.stage.value=v.stage;frm.elements.progress.value=v.progress;$('#pv').textContent=v.progress+'%';
   $('#dTitle').textContent=p?'Sửa công trình':'Thêm công trình';
   $('#del').style.visibility=p?'visible':'hidden';$('#del').classList.remove('arm');$('#del').textContent='Xoá công trình';
@@ -280,7 +298,7 @@ frm.addEventListener('submit',e=>{
   const f=frm.elements,name=f.name.value.trim();
   if(!name){$('#err').textContent='Cần nhập tên công trình.';f.name.focus();return}
   const old=items.find(x=>x.id===editing);
-  const p=norm({...(old||{}),id:editing||('ct'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),name,customer:f.customer.value.trim(),phone:f.phone.value.trim(),address:f.address.value.trim(),manager:f.manager.value.trim(),start:f.start.value,due:f.due.value,value:f.value.value,paid:f.paid.value,progress:f.progress.value,stage:f.stage.value,note:f.note.value.trim(),logs:draftLogs});
+  const p=norm({...(old||{}),id:editing||('ct'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),name,customer:f.customer.value.trim(),phone:f.phone.value.trim(),address:f.address.value.trim(),manager:f.manager.value.trim(),start:f.start.value,due:f.due.value,value:f.value.value,paid:f.paid.value,progress:f.progress.value,stage:f.stage.value,note:f.note.value.trim(),wood:[...frm.querySelectorAll('[name=wood]:checked')].map(c=>c.value).join(', '),logs:draftLogs});
   if(p.stage===4)p.progress=100;
   put(p);dlg.close();
 });
@@ -295,6 +313,7 @@ $('#board').addEventListener('click',e=>{
 });
 $('#addBtn').onclick=()=>openDlg(null);
 $('#q').addEventListener('input',e=>{filt.q=e.target.value;render()});
+$('#fWood').addEventListener('change',e=>{filt.wood=e.target.value;render()});
 for(const [id,k] of [['#fLate','late'],['#fDebt','debt']])$(id).onclick=e=>{filt[k]=!filt[k];e.currentTarget.setAttribute('aria-pressed',filt[k]);render()};
 
 render();
