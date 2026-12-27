@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quản lý công trình</title>
 <meta name="robots" content="noindex,nofollow">
-<meta name="claude:search" content="Bảng quản lý các công trình cửa gỗ đang thi công, chia cột theo giai đoạn từ khảo sát, sản xuất, lắp đặt đến nghiệm thu. Mỗi công trình có hạn bàn giao, tiến độ, tiền đã thu và nhật ký công trường. Giống bảng kanban hoặc bảng tiến độ công trường.">
+<meta name="claude:search" content="Bảng quản lý các công trình cửa gỗ đang thi công, chia cột theo giai đoạn từ khảo sát, bản vẽ sản xuất, sản xuất đến nghiệm thu. Mỗi công trình có hạn bàn giao, tiến độ, tiền đã thu và nhật ký công trường. Giống bảng kanban hoặc bảng tiến độ công trường.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;800&display=swap" rel="stylesheet">
 <style>
@@ -201,7 +201,8 @@ html.tv body{height:100vh;overflow:hidden;display:flex;flex-direction:column;bac
 <script>
 {
 const WOODS=[['Lim','w-lim'],['Teak','w-teak'],['Kiền Kiền','w-kien']];
-const STAGES=['Khảo sát & đo','Sản xuất tại xưởng','Vận chuyển & lắp đặt','Nghiệm thu','Hoàn thành'];
+const STAGES=['Khảo sát & đo','Sản xuất tại xưởng','Bản vẽ sản xuất','Nghiệm thu','Hoàn thành'];
+const ORDER=[0,2,1,3,4]; // thứ tự hiển thị; số giai đoạn đã lưu giữ nguyên (1=Sản xuất, 2=Bản vẽ)
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -220,7 +221,7 @@ const chains={};
 
 $('#wpick').innerHTML=WOODS.map(([w])=>`<label><input type="checkbox" name="wood" value="${w}">${w}</label>`).join('');
 const woodList=p=>String(p.wood||'').split(',').map(x=>x.trim()).filter(Boolean);
-$('#stageSel').innerHTML=STAGES.map((s,i)=>`<option value="${i}">${s}</option>`).join('');
+$('#stageSel').innerHTML=ORDER.map(i=>`<option value="${i}">${STAGES[i]}</option>`).join('');
 
 function isLate(p){const d=daysLeft(p.due);return p.stage<4&&d!==null&&d<0}
 function render(){
@@ -232,7 +233,7 @@ function render(){
   const q=filt.q.trim().toLowerCase();
   const shown=items.filter(p=>(!q||[p.name,p.customer,p.address,p.manager,p.phone,p.wood].join(' ').toLowerCase().includes(q))&&(!filt.late||isLate(p))&&(!filt.debt||(p.value||0)>(p.paid||0))&&(!filt.wood||woodList(p).includes(filt.wood)));
   const TV=document.documentElement.classList.contains('tv');
-  $('#board').innerHTML=STAGES.map((s,i)=>{
+  $('#board').innerHTML=ORDER.map(i=>{const s=STAGES[i];
     const list=(TV?items:shown).filter(p=>p.stage===i).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
     return `<section class="col ${i===4?'done':''}" aria-label="${s}"><h2>${s}<i>${list.length}</i></h2><div class="list">${list.length?list.map(card).join(''):`<div class="empty">${i===0&&!items.length?'Chưa có công trình nào. Bấm “+ Thêm công trình”.':'Trống'}</div>`}</div></section>`}).join('');
 }
@@ -349,7 +350,7 @@ $('#del').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('arm')){b
 /* ---------- bảng ---------- */
 $('#board').addEventListener('click',e=>{
   const mv=e.target.closest('[data-mv]');
-  if(mv){const p=items.find(x=>x.id===mv.dataset.id);if(!p)return;const n=norm({...p,logs:[...p.logs]});n.stage=Math.min(4,Math.max(0,p.stage+Number(mv.dataset.mv)));if(n.stage===4)n.progress=100;n.logs.push({d:today(),t:'Chuyển sang: '+STAGES[n.stage]});put(n);return}
+  if(mv){const p=items.find(x=>x.id===mv.dataset.id);if(!p)return;const n=norm({...p,logs:[...p.logs]});n.stage=ORDER[Math.min(4,Math.max(0,ORDER.indexOf(p.stage)+Number(mv.dataset.mv)))];if(n.stage===4)n.progress=100;n.logs.push({d:today(),t:'Chuyển sang: '+STAGES[n.stage]});put(n);return}
   const o=e.target.closest('.card-open');if(o){const p=items.find(x=>x.id===o.dataset.id);if(p)openDlg(p)}
 });
 $('#addBtn').onclick=()=>openDlg(null);
