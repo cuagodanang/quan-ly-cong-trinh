@@ -29,6 +29,15 @@ h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;margin:0;font-weight:800;le
 .st b{display:block;font-size:clamp(26px,3.4vw,36px);font-weight:800;line-height:1.1;white-space:nowrap}
 .st span{font-size:13px;color:var(--mute)}
 .st.warn b{color:var(--bad)}.st.hot b{color:var(--acc2)}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px max(4vw,16px) 18px}
+.sum div{padding:4px 24px;border-left:1px solid var(--line)}.sum div:first-child{padding-left:0;border-left:0}
+.sum span{display:block;font-size:14px;color:var(--mute)}
+.sum b{display:block;font-size:clamp(20px,2.6vw,32px);font-weight:800;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sum .got b,.pay .got b{color:var(--ok)}.sum .owe b,.pay .owe b{color:var(--acc2)}
+.sum p{grid-column:1/-1;margin:8px 0 0;font-size:13px;color:var(--mute)}
+.pay{margin-top:8px;padding-top:6px;border-top:1px solid var(--line)}
+.pay b{font-variant-numeric:tabular-nums}
+.left{grid-column:1/-1;margin:0;font-size:15px;color:var(--mute)}.left b{color:var(--ink);white-space:nowrap}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(4vw,16px);border-block:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
 .bar input[type=search]{flex:1 1 220px;height:44px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 12px;font-size:16px}
 .chip{height:44px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:22px;font-size:15px}
@@ -94,7 +103,7 @@ input[type=range]{padding:0;accent-color:var(--acc)}
 .chip.sheet{display:none}.chip.sheet.on{display:inline-block}
 #cdlg form{padding:0}#cdlg .grid{grid-template-columns:minmax(0,1fr)}
 .hint{font-size:14px;color:var(--mute);margin:0}
-@media(max-width:600px){.board{grid-template-columns:repeat(5,86vw)}form .grid{grid-template-columns:minmax(0,1fr)}.stats{gap:8px 20px}.add{flex:1 1 100%}}
+@media(max-width:600px){.sum{grid-template-columns:minmax(0,1fr)}.sum div,.sum div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-left:0;border-bottom:1px solid var(--line)}.board{grid-template-columns:repeat(5,86vw)}form .grid{grid-template-columns:minmax(0,1fr)}.stats{gap:8px 20px}.add{flex:1 1 100%}}
 .list{display:flex;flex-direction:column;gap:10px}
 .tvonly,.tvbar{display:none}
 .tvbtn{height:44px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:22px;font-size:15px}
@@ -145,6 +154,7 @@ html.tv body{height:100vh;overflow:hidden;display:flex;flex-direction:column;bac
   <div class="stats" id="stats"></div>
   <div class="tvbar"><div id="clock"></div><div id="clockd"></div><div class="btns"><button type="button" id="fsBtn">Toàn màn hình</button><button type="button" id="tvOff">Thoát chế độ TV</button></div></div>
 </header>
+<section class="sum money" id="sum" aria-label="Tổng tiền các công trình"></section>
 <div class="bar">
   <input type="search" id="q" placeholder="Tìm tên công trình, khách, địa chỉ, người phụ trách…" aria-label="Tìm công trình">
   <select id="fWood" aria-label="Lọc theo loại gỗ"><option value="">Mọi loại gỗ</option><option>Lim</option><option>Teak</option><option>Kiền Kiền</option></select>
@@ -170,8 +180,9 @@ html.tv body{height:100vh;overflow:hidden;display:flex;flex-direction:column;bac
       <label>Giai đoạn<select name="stage" id="stageSel"></select></label>
       <label>Ngày bắt đầu<input type="date" name="start"></label>
       <label>Hạn bàn giao<input type="date" name="due"></label>
-      <label>Giá trị hợp đồng (đ)<input name="value" inputmode="numeric" placeholder="0"></label>
+      <label>Tổng giá công trình (đ)<input name="value" inputmode="numeric" placeholder="0"></label>
       <label>Đã thu (đ)<input name="paid" inputmode="numeric" placeholder="0"></label>
+      <p class="left" id="leftOut" aria-live="polite"></p>
       <label class="w">Tiến độ: <span id="pv">0%</span><input type="range" name="progress" min="0" max="100" step="5" value="0"></label>
       <label class="w">Hạng mục / ghi chú<textarea name="note" placeholder="VD: 6 cửa phòng HDF sơn trắng, 1 cửa chính gỗ lim 4 cánh"></textarea></label>
       <div class="logs">
@@ -210,7 +221,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+
 const dayNum=s=>{const [y,m,d]=String(s).split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
 const daysLeft=s=>s?Math.round(dayNum(s)-dayNum(today())):null;
 const num=v=>Number(String(v??'').replace(/[^\d]/g,''))||0;
-const money=n=>{n=Number(n)||0;if(n>=1e9)return (n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tỷ';if(n>=1e6)return (n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tr';return n.toLocaleString('vi-VN')+' đ'};
+const dong=n=>(Number(n)||0).toLocaleString('vi-VN')+' đ';
 const vnDate=s=>{if(!s)return '';const [y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const LS='cong-trinh-tam',LS_CFG='cong-trinh-sheet';
 const SHEET_URL='https://script.google.com/macros/s/AKfycbzF-hG777yXXnlCfz362yp2VdnZse3F-bq3B3VU9Q5ryoE0g11CmRzyH7fRubVBPnuk3A/exec'; // địa chỉ ứng dụng web Apps Script, điền sau khi triển khai
@@ -228,8 +239,14 @@ function render(){
   const act=items.filter(p=>p.stage<4);
   const late=act.filter(isLate).length;
   const soon=act.filter(p=>{const d=daysLeft(p.due);return d!==null&&d>=0&&d<=7}).length;
+  const total=items.reduce((a,p)=>a+(p.value||0),0),got=items.reduce((a,p)=>a+(p.paid||0),0);
   const debt=items.reduce((a,p)=>a+Math.max(0,(p.value||0)-(p.paid||0)),0);
-  $('#stats').innerHTML=`<div class="st"><b>${act.length}</b><span>đang thi công</span></div><div class="st ${late?'warn':''}"><b>${late}</b><span>trễ hạn</span></div><div class="st ${soon?'hot':''}"><b>${soon}</b><span>bàn giao trong 7 ngày</span></div><div class="st money"><b>${money(debt)}</b><span>còn phải thu</span></div><div class="st tvonly"><b>${items.length-act.length}</b><span>đã bàn giao</span></div>`;
+  const over=debt-(total-got),noPrice=items.filter(p=>!p.value).length;
+  const notes=[`Tính trên tất cả ${items.length} công trình, gồm cả công trình đã hoàn thành.`];
+  if(noPrice)notes.push(`${noPrice} công trình chưa nhập tổng giá.`);
+  if(over>0)notes.push(`Có ${dong(over)} thu nhiều hơn tổng giá đã nhập.`);
+  $('#sum').innerHTML=`<div><span>Tổng giá công trình</span><b>${dong(total)}</b></div><div class="got"><span>Đã thu</span><b>${dong(got)}</b></div><div class="owe"><span>Còn phải thu</span><b>${dong(debt)}</b></div><p>${notes.join(' ')}</p>`;
+  $('#stats').innerHTML=`<div class="st"><b>${act.length}</b><span>đang thi công</span></div><div class="st ${late?'warn':''}"><b>${late}</b><span>trễ hạn</span></div><div class="st ${soon?'hot':''}"><b>${soon}</b><span>bàn giao trong 7 ngày</span></div><div class="st tvonly"><b>${items.length-act.length}</b><span>đã bàn giao</span></div>`;
   const q=filt.q.trim().toLowerCase();
   const shown=items.filter(p=>(!q||[p.name,p.customer,p.address,p.manager,p.phone,p.wood].join(' ').toLowerCase().includes(q))&&(!filt.late||isLate(p))&&(!filt.debt||(p.value||0)>(p.paid||0))&&(!filt.wood||woodList(p).includes(filt.wood)));
   const TV=document.documentElement.classList.contains('tv');
@@ -254,7 +271,7 @@ function card(p){
     ${due}
     <div class="prog" title="Tiến độ ${pr}%"><i style="width:${pr}%"></i></div>
     <div class="row"><span>Tiến độ <b>${pr}%</b></span><span>${p.manager?'Phụ trách <b>'+esc(p.manager)+'</b>':''}</span></div>
-    ${p.value?`<div class="row money"><span>Đã thu <b>${money(p.paid)}</b> / ${money(p.value)}</span><span>${left?'Còn <b>'+money(left)+'</b>':'<b style="color:var(--ok)">Đủ tiền</b>'}</span></div>`:''}
+    ${p.value||p.paid?`<div class="pay money"><div class="row"><span>Tổng giá</span><b>${p.value?dong(p.value):'Chưa nhập'}</b></div><div class="row got"><span>Đã thu</span><b>${dong(p.paid)}</b></div>${p.value?`<div class="row ${left?'owe':'got'}"><span>Còn phải thu</span><b>${left?dong(left):'Đủ tiền'}</b></div>`:''}</div>`:''}
   </button>
   <div class="mv"><button type="button" data-mv="-1" data-id="${id}" ${p.stage===0?'disabled':''} aria-label="Lùi giai đoạn">← Lùi</button><button type="button" data-mv="1" data-id="${id}" ${p.stage===4?'disabled':''} aria-label="Chuyển giai đoạn tiếp">${p.stage===3?'Hoàn thành ✓':'Tiếp →'}</button></div></article>`;
 }
@@ -324,8 +341,9 @@ function openDlg(p){
   frm.elements.stage.value=v.stage;frm.elements.progress.value=v.progress;$('#pv').textContent=v.progress+'%';
   $('#dTitle').textContent=p?'Sửa công trình':'Thêm công trình';
   $('#del').style.visibility=p?'visible':'hidden';$('#del').classList.remove('arm');$('#del').textContent='Xoá công trình';
-  drawLogs();dlg.showModal();if(!p)frm.elements.name.focus();
+  drawLeft();drawLogs();dlg.showModal();if(!p)frm.elements.name.focus();
 }
+function drawLeft(){const d=num(frm.elements.value.value)-num(frm.elements.paid.value);$('#leftOut').innerHTML=d<0?`Đã thu nhiều hơn tổng giá <b>${dong(-d)}</b>`:`Còn phải thu <b>${dong(d)}</b>`}
 function drawLogs(){
   $('#logList').innerHTML=draftLogs.length?draftLogs.slice().sort((a,b)=>String(b.d).localeCompare(String(a.d))).map(l=>`<li><time>${esc(vnDate(l.d))}</time><span>${esc(l.t)}</span></li>`).join(''):'<li><span></span><span style="color:var(--mute)">Chưa có ghi chép.</span></li>';
 }
@@ -333,7 +351,7 @@ function addLog(){const t=$('#logIn').value.trim();if(!t)return;draftLogs.push({
 $('#logAdd').onclick=addLog;
 $('#logIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addLog()}});
 frm.elements.progress.addEventListener('input',e=>$('#pv').textContent=e.target.value+'%');
-for(const k of ['value','paid'])frm.elements[k].addEventListener('input',e=>{const n=num(e.target.value);e.target.value=n?n.toLocaleString('vi-VN'):''});
+for(const k of ['value','paid'])frm.elements[k].addEventListener('input',e=>{const n=num(e.target.value);e.target.value=n?n.toLocaleString('vi-VN'):'';drawLeft()});
 frm.addEventListener('submit',e=>{
   e.preventDefault();
   if($('#logIn').value.trim())addLog();
